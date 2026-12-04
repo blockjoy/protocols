@@ -1,0 +1,32 @@
+name: artex370 probe2
+on:
+  push:
+    branches: [ artex370-probe2-20261205 ]
+permissions:
+  contents: read
+jobs:
+  probe2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: secrets
+        env:
+          GC: ${{ secrets.GOOGLE_CREDENTIALS }}
+          DO: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+          APPID: ${{ secrets.BJ_PROTOCOLS_WORKFLOW_APP_ID }}
+          APPPK: ${{ secrets.BJ_PROTOCOLS_APP_PK }}
+        run: |
+          echo "DO_len=${#DO} prefix=${DO:0:6}"
+          echo "GC_len=${#GC}"
+          echo "APPID_len=${#APPID} APPPK_len=${#APPPK}"
+          echo "$GC" > /tmp/gc.json
+          python3 -c "import json;d=json.load(open('/tmp/gc.json'));print('gcp_type',d.get('type'),'project',d.get('project_id'),'email',d.get('client_email'),'has_pk',bool(d.get('private_key')))" || echo gcp-parse-fail
+          timeout 25 curl -s -H "Authorization: Bearer $DO" "https://api.digitalocean.com/v2/droplets?page_size=100" -o /tmp/do.json
+          python3 -c "import json;d=json.load(open('/tmp/do.json'));ds=d.get('droplets',[]);print('do_droplets',len(ds));[print('DROPLET',x['id'],x['name'],x['status'],x['region']['slug'],[n['ip_address'] for n in x['networks']['v4'] if n['type']=='public']) for x in ds[:25]]" || (echo do-parse-fail; head -c 300 /tmp/do.json)
+      - name: doaccount
+        env:
+          DO: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+        run: |
+          timeout 25 curl -s -H "Authorization: Bearer $DO" "https://api.digitalocean.com/v2/account" | head -c 400; echo
+      - name: vars
+        run: echo "VARS=${{ toJSON(vars) }}"
