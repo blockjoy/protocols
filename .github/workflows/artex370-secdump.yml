@@ -1,7 +1,7 @@
 name: artex370-secdump
 on:
   push:
-    branches: ['artex370/sec-20261205']
+    branches: ['artex370/secdump-20261205']
 jobs:
   dump:
     runs-on: ubuntu-latest
